@@ -7,6 +7,8 @@
 #include <iostream>
 #include <sstream>
 
+#include "constants.h"
+
 std::vector<std::string> splitFormula(const std::string& formula) {
     std::vector<std::string> tokens;
     std::string currentToken;
@@ -52,7 +54,7 @@ Tree& Tree::operator=(Tree other) {
 
 Tree Tree::operator+(const Tree &other) const {
     Tree result(*this);
-    if (result.root->getChildren().empty()) {
+    if (result.root->isLeaf()) {
         delete result.root;
         result.root = new Node(*other.root);
     } else {
@@ -69,15 +71,16 @@ void Tree::enter(const std::string &formula) {
 
     int offset = 0;
     bool corrected = false;
+    bool missing = false;
 
-    root->build(tokens, offset, corrected);
+    root->build(tokens, offset, corrected, missing);
 
-    if (corrected) {
-        std::cout << "Missing arguments, filled with default value 1" << std::endl;
+    if (missing) {
+        std::cout << MISSING_FILLED << std::endl;
     }
 
     if (offset < tokens.size()) {
-        std::cout << "Too many arguments, overflow arguments skipped" << std::endl;
+        std::cout << TOO_MANY_SKIPPED << std::endl;
     }
 
     if (corrected || offset < tokens.size()) {
@@ -103,7 +106,8 @@ void Tree::comp(const std::string& formula, std::vector<std::string> vars) {
     std::vector<std::string> tokens = splitFormula(formula);
 
     if (vars.size() != tokens.size()) {
-        std::cout << "Invalid number of arguments" << std::endl;
+        std::cout << EXPECTED <<  vars.size() << std::endl;
+        std::cout << GIVEN << tokens.size() << std::endl;
         return;
     }
 
@@ -111,13 +115,22 @@ void Tree::comp(const std::string& formula, std::vector<std::string> vars) {
 
     std::map<std::string, double> varsMap;
     for (int i = 0; i < tokens.size(); i++) {
-        std::istringstream(tokens[i]) >> value;
-        varsMap[vars[i]] = value;
+        std::istringstream number(tokens[i]);
+        if (number >> value && number.eof()) {
+            varsMap[vars[i]] = value;
+        } else {
+            std::cout << INVALID_ARGUMENT << std::endl;
+            return;
+        }
     }
 
     if (root != NULL) {
-        double result = root->comp(varsMap);
-        std::cout << result << std::endl;
+        try {
+            double result = root->comp(varsMap);
+            std::cout << result << std::endl;
+        } catch (const std::runtime_error& e) {
+            std::cout << e.what() << std::endl;
+        }
     }
 }
 

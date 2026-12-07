@@ -3,6 +3,7 @@ project(List_3_)
 
 set(CMAKE_CXX_STANDARD 98)
 
-add_executable(List_3_ main.cpp node.cpp tree.cpp
+add_executable(List_3_ main.cpp Node.cpp Tree.cpp
         UIInterface.cpp
-        UIInterface.h)
+        UIInterface.h
+        constants.h)

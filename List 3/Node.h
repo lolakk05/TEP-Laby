@@ -24,18 +24,20 @@ private:
     double getNumericValue();
 public:
     Node();
-    Node(std::string value);
+    Node(const std::string& value);
     ~Node();
     Node(const Node& other);
 
-    std::vector<Node*> getChildren();
+    bool isLeaf() const;
 
-    void build(const std::vector<std::string>& tokens, int& offset, bool& corrected);
+    Node& operator=(Node other);
+
+    void build(const std::vector<std::string>& tokens, int& counter, bool& corrected, bool& missing);
     std::string toString();
     void vars(std::vector<std::string>& vars);
     double comp(std::map<std::string, double>& varsMap);
 
-    void joinNode(Node* otherNode);
+    bool joinNode(Node* otherNode);
 };
 
 

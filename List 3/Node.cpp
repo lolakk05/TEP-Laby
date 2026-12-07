@@ -5,8 +5,11 @@
 #include "Node.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
+
+#include "constants.h"
 
 bool isNumber(const std::string& token) {
     if (token.empty()) {
@@ -24,7 +27,7 @@ Node::Node(): value("1") {
     determine(value);
 }
 
-Node::Node(std::string token): value(token) {
+Node::Node(const std::string& token): value(token) {
     determine(value);
 }
 
@@ -43,8 +46,15 @@ Node::Node(const Node &other):
     }
 }
 
-std::vector<Node*> Node::getChildren() {
-    return children;
+bool Node::isLeaf() const {
+    return children.empty();
+}
+
+Node& Node::operator=(Node other) {
+    std::swap(value, other.value);
+    std::swap(type, other.type);
+    std::swap(children, other.children);
+    return *this;
 }
 
 void Node::determine(const std::string& token) {
@@ -58,22 +68,48 @@ void Node::determine(const std::string& token) {
 }
 
 double Node::getNumericValue() {
-    double result;
-    std::istringstream(value) >> result;
+    double result = 0.0;
+    for (int i = 0; i < value.size(); i++) {
+        result = result * 10.0 + (value[i] - '0');
+    }
     return result;
 }
 
-void Node::build(const std::vector<std::string> &tokens, int &offset, bool &corrected) {
-    if (offset >= tokens.size()) {
+void Node::build(const std::vector<std::string>& tokens, int& counter, bool& corrected, bool& missing) {
+    if (counter >= tokens.size()) {
         corrected = true;
+        missing = true;
         value = "1";
         determine(value);
         return;
     }
 
-    value = tokens[offset];
-    offset++;
+    value = tokens[counter];
+    counter++;
     determine(value);
+
+    if (type != op) {
+        std::string cleaned;
+        for (int i = 0; i < value.size(); i++) {
+            if (std::isalnum(value[i])) {
+                cleaned += value[i];
+            }
+        }
+
+        if (cleaned != value) {
+            std::cout << INVALID_REMOVED << value << std::endl;
+            corrected = true;
+        }
+
+        if (cleaned.empty()) {
+            std::cout << value << REPLACED << std::endl;
+            cleaned = "1";
+            corrected = true;
+        }
+
+        value = cleaned;
+        type = isNumber(value) ? num : var;
+    }
 
     int needed = 0;
     if (type == op) {
@@ -86,7 +122,7 @@ void Node::build(const std::vector<std::string> &tokens, int &offset, bool &corr
 
     for (int i = 0; i < needed; i++) {
         Node* child = new Node();
-        child->build(tokens, offset, corrected);
+        child->build(tokens, counter, corrected, missing);
         children.push_back(child);
     }
 }
@@ -126,70 +162,47 @@ double Node::comp(std::map<std::string, double> &varsMap) {
         return varsMap[value];
     }
 
-    std::vector<double> args;
-    for (int i = 0; i < children.size(); i++) {
-        args.push_back(children[i]->comp(varsMap));
-    }
-
-    if (args.empty()) {
-        return 0.0;
-    }
-
     if (value == "+") {
-        double res = 0.0;
-        for (int i = 0; i < args.size(); i++) {
-            res += args[i];
-        }
-        return res;
+        return children[0]->comp(varsMap) + children[1]->comp(varsMap);
     }
 
     if (value == "-") {
-        double res = args[0];
-        for (int i = 1; i < args.size(); i++) {
-            res -= args[i];
-        }
-        return res;
+        return children[0]->comp(varsMap) - children[1]->comp(varsMap);
     }
 
     if (value == "*") {
-        double res = 1.0;
-        for (int i = 0; i < args.size(); i++) {
-            res *= args[i];
-        }
-        return res;
+        return children[0]->comp(varsMap) * children[1]->comp(varsMap);
     }
 
     if (value == "/") {
-        double res = args[0];
-        for (int i = 1; i < args.size(); i++) {
-            if (args[i] == 0.0) {
-                std::cout << "Cant divide by zero" << std::endl;
-                return 0.0;
-            }
-            res /= args[i];
+        double div = children[1]->comp(varsMap);
+        if (div == 0) {
+            throw std::runtime_error(ZERO_DIVISION);
         }
-        return res;
+        return children[0]->comp(varsMap) / div;
     }
 
     if (value == "sin") {
-        return std::sin(args[0]);
+        return std::sin(children[0]->comp(varsMap));
     }
 
     if (value == "cos") {
-        return std::cos(args[0]);
+        return std::cos(children[0]->comp(varsMap));
     }
 
     return 0.0;
 }
 
-void Node::joinNode(Node* otherRoot) {
-    if (!children.empty()) {
-        for (int i = 0; i < children.size(); i++) {
-            if (children[i]->children.empty()) {
-                children[i] = new Node(*otherRoot);
-                return;
-            }
-            children[i]->joinNode(otherRoot);
+bool Node::joinNode(Node* otherRoot) {
+    for (int i = 0; i < children.size(); i++) {
+        if (children[i]->children.empty()) {
+            delete children[i];
+            children[i] = new Node(*otherRoot);
+            return true;
+        }
+        if (children[i]->joinNode(otherRoot)) {
+            return true;
         }
     }
+    return false;
 }
